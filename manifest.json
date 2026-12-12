@@ -4,7 +4,7 @@
   "short_name": "MAHADEV PRO",
   "description": "MAHADEV PRO AI - BiQuote and Twelve Data live Forex candle analysis",
   "lang": "hi",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -29,5 +29,9 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "display_override": [
+    "standalone"
+  ],
+  "prefer_related_applications": false
 }
