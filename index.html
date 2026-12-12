@@ -158,7 +158,7 @@ body{min-width:0}
 <div class="field"><label for="provider">DATA PROVIDER</label><select id="provider"><option value="sifting">SiftingIO · Free Forex</option><option value="twelve">Twelve Data</option><option value="biquote">BiQuote Free</option></select></div>
 <div class="field"><label for="siftKey">SiftingIO API Key</label><input id="siftKey" type="password" placeholder="SiftingIO key (sft_…)" autocomplete="off"></div>
 <div class="field"><label for="key">Twelve Data API Key</label><input id="key" type="password" placeholder="Twelve Data API key" autocomplete="off"></div>
-<div class="field"><label for="scanInterval">AUTO SCAN INTERVAL</label><select id="scanInterval"><option value="15" selected>15 सेकंड</option><option value="30">30 सेकंड</option><option value="45">45 सेकंड</option></select></div>
+<div class="field"><label for="scanInterval">AUTO SCAN INTERVAL</label><select id="scanInterval"><option value="15" selected>15 सेकंड</option><option value="30">30 सेकंड</option><option value="45">45 सेकंड</option><option value="60">1 मिनट</option></select></div>
 
 <div class="field actions"><button id="connect" onclick="connect()">CONNECT / ANALYZE</button><button class="secondary" onclick="toggleAuto()" id="auto">AUTO SCAN: OFF</button></div>
 <div class="field actions"><button class="secondary" onclick="removeTwelveKey()">REMOVE TWELVE KEY</button><button class="secondary" onclick="removeSiftingKey()">REMOVE SIFTING KEY</button></div>
@@ -214,9 +214,9 @@ const $=id=>document.getElementById(id);
 try { const savedPair=localStorage.getItem('mdt_pair'); const savedTf=localStorage.getItem('mdt_timeframe'); if(savedPair && [...$('asset').options].some(o=>o.value===savedPair)) $('asset').value=savedPair; if(savedTf && [...$('interval').options].some(o=>o.value===savedTf)) $('interval').value=savedTf; } catch(e) {}
 $('pair').textContent=$('asset').value; $('duration').textContent=$('interval').value+' minute(s) · FIXED';
 let journal=[]; try { const saved=JSON.parse(localStorage.getItem('mdt_signal_journal_v46')||'[]'); journal=Array.isArray(saved)?saved:[]; } catch(e) { journal=[]; }
-// MAHADEV PRO AI: original V58 analysis engine; selectable 15/30/45-second scan cadence.
+// MAHADEV PRO AI: original V58 analysis engine; selectable 15/30/45/60-second scan cadence.
 const REFRESH_MS=15000, MIN_REQUEST_GAP_MS=14000, REQUEST_TIMEOUT_MS=12000;
-try { const savedScan=localStorage.getItem('mdp_scan_seconds'); if(['15','30','45'].includes(savedScan)) $('scanInterval').value=savedScan; } catch(e) {}
+try { const savedScan=localStorage.getItem('mdp_scan_seconds'); if(['15','30','45','60'].includes(savedScan)) $('scanInterval').value=savedScan; } catch(e) {}
 try {$('key').value=localStorage.getItem('mdt_td_key')||'';$('siftKey').value=localStorage.getItem('mdt_sift_key')||'';$('provider').value=localStorage.getItem('mdt_provider')||'sifting';} catch(e) {$('key').value='';$('siftKey').value='';}
 $('asset').addEventListener('change',()=>{const selected=$('asset').value;try{localStorage.setItem('mdt_pair',selected);}catch(e){} $('pair').textContent=selected;lastTickAt=0;lastTickPrice=null;$('wsTickAt').textContent='—';const p=$('provider').value;if(p==='twelve'&&$('key').value.trim())connectPriceStream($('key').value.trim(),selected);else if(p==='sifting'&&$('siftKey').value.trim())connectSiftingStream($('siftKey').value.trim(),selected);setWait('PAIR CHANGED · VERIFYING DATA','Universal Pair Engine अब '+selected+' के लिए provider availability और fresh candle data जाँच रहा है। पुराने pair का data इस्तेमाल नहीं होगा।');$('feed').textContent='Checking selected pair · '+selected;scheduleSelectionRefresh();});
 $('interval').addEventListener('change',()=>{try{localStorage.setItem('mdt_timeframe',$('interval').value);}catch(e){} $('duration').textContent=$('interval').value+' minute(s) · FIXED'; clearTiming(); setWait('TIMEFRAME CHANGED · DATA REFRESH QUEUED','नया fixed timeframe चुना गया है। अगली सुरक्षित 30-second API refresh पर इसका analysis अपने-आप शुरू होगा।'); $('feed').textContent='Timeframe changed · refresh queued'; scheduleSelectionRefresh(); });
