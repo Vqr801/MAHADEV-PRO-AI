@@ -155,7 +155,7 @@ body{min-width:0}
 <div class="notice"><b>V58 FAST TEST · 30s REFRESH + VERIFIED CANDLE ANALYSIS · LIVE FOREX ONLY:</b> Analysis, indicators, pattern library, confluence, performance और data status अब अलग-अलग expandable boxes में हैं। एक समय में एक box खुलेगा।  यह dashboard Twelve Data के Forex candles पर analysis करता है। OTC data इस version में शामिल नहीं है। V52 में 1–2m के लिए single-candle signals block, fresh-entry gate और immediate-entry timing जोड़ी गई है। Indicators को primary signal scoring से हटाकर secondary reference बनाया गया है। Signal का मुख्य आधार confirmed swing structure, support/resistance reaction, candle patterns, candle body/wick और price-action follow-through है। Live WebSocket ticks अलग से दिखेंगे; signal अभी भी पूरी बंद और ताज़ा REST candles पर ही बनेगा; विरोधी micro-trend या 3-candle momentum में नया CALL/PUT block होगा; data अधूरा, delayed, sideways या परस्पर विरोधी होने पर WAIT रहेगा। यह शैक्षिक analysis tool है, जीत की गारंटी या financial advice नहीं। पहले demo/paper test करें; score वास्तविक win probability नहीं है। Higher-timeframe candle केवल unique और लगातार 1-minute data से बनेगी; missing/duplicate minute पर candle reject होगी। यह कोई trade place नहीं करता।</div>
 <div class="dashboard">
 <section class="card setup" id="controlPanel"><h2>⚙️ MARKET CONTROL</h2>
-<input id="provider" type="hidden" value="twelve"><input id="siftKey" type="hidden" value="">
+<input id="provider" type="hidden" value="twelve">
 <div class="field"><label for="key">Twelve Data API Key</label><input id="key" type="password" placeholder="Twelve Data API key" autocomplete="off"></div>
 <div class="field"><label for="scanInterval">AUTO SCAN INTERVAL</label><select id="scanInterval"><option value="15" selected>15 सेकंड</option><option value="30">30 सेकंड</option><option value="45">45 सेकंड</option><option value="60">1 मिनट</option></select></div>
 
@@ -216,7 +216,7 @@ let journal=[]; try { const saved=JSON.parse(localStorage.getItem('mdt_signal_jo
 // MAHADEV PRO AI: original V58 analysis engine; selectable 15/30/45/60-second scan cadence.
 const REFRESH_MS=15000, MIN_REQUEST_GAP_MS=14000, REQUEST_TIMEOUT_MS=12000;
 try { const savedScan=localStorage.getItem('mdp_scan_seconds'); if(['15','30','45','60'].includes(savedScan)) $('scanInterval').value=savedScan; } catch(e) {}
-try {$('key').value=localStorage.getItem('mdt_td_key')||'';$('siftKey').value='';$('provider').value='twelve';localStorage.setItem('mdt_provider','twelve');localStorage.removeItem('mdt_sift_key');} catch(e) {$('key').value='';$('siftKey').value='';$('provider').value='twelve';}
+try {$('key').value=localStorage.getItem('mdt_td_key')||'';$('provider').value='twelve';localStorage.setItem('mdt_provider','twelve');localStorage.removeItem('mdt_sift_key');} catch(e) {$('key').value='';$('provider').value='twelve';}
 $('asset').addEventListener('change',()=>{const selected=$('asset').value;try{localStorage.setItem('mdt_pair',selected);}catch(e){} $('pair').textContent=selected;lastTickAt=0;lastTickPrice=null;$('wsTickAt').textContent='—';if($('key').value.trim())connectPriceStream($('key').value.trim(),selected);setWait('PAIR CHANGED · VERIFYING DATA','Universal Pair Engine अब '+selected+' के लिए provider availability और fresh candle data जाँच रहा है। पुराने pair का data इस्तेमाल नहीं होगा।');$('feed').textContent='Checking selected pair · '+selected;scheduleSelectionRefresh();});
 $('interval').addEventListener('change',()=>{try{localStorage.setItem('mdt_timeframe',$('interval').value);}catch(e){} $('duration').textContent=$('interval').value+' minute(s) · FIXED'; clearTiming(); setWait('TIMEFRAME CHANGED · DATA REFRESH QUEUED','नया fixed timeframe चुना गया है। अगली सुरक्षित 30-second API refresh पर इसका analysis अपने-आप शुरू होगा।'); $('feed').textContent='Timeframe changed · refresh queued'; scheduleSelectionRefresh(); });
 $('scanInterval').addEventListener('change',()=>{try{localStorage.setItem('mdp_scan_seconds',$('scanInterval').value);}catch(e){} if(autoEnabled){$('msg').textContent='Auto scan interval '+$('scanInterval').value+' सेकंड किया गया।';scheduleAlignedRefresh();}else{$('msg').textContent='Auto scan interval '+$('scanInterval').value+' सेकंड सेव हुआ।';}});
@@ -584,26 +584,6 @@ function queueRecoveryRetry(){
 // V58: universal pair stream with REST candle fallback; score and entry UI commit from one verified response.
 // Ticks are informational until enough verified history exists to build a safe provisional candle.
 function streamStatus(t){if($('wsState'))$('wsState').textContent=t;}
-let siftSocket=null,siftHeartbeat=null,siftReconnect=null,siftWanted=false,siftSymbol='';
-function stopSiftingStream(){siftWanted=false;clearInterval(siftHeartbeat);clearTimeout(siftReconnect);siftHeartbeat=null;siftReconnect=null;if(siftSocket){try{siftSocket.close();}catch(e){}}siftSocket=null;}
-function connectSiftingStream(key,symbol){
- if(!key||!symbol||typeof WebSocket==='undefined')return;siftWanted=true;
- if(siftSocket&&siftSocket.readyState<=WebSocket.OPEN&&siftSymbol===symbol)return;
- clearTimeout(siftReconnect);clearInterval(siftHeartbeat);if(siftSocket){try{siftSocket.close();}catch(e){}}
- siftSymbol=symbol;streamStatus('SIFTINGIO · CONNECTING');const pair=symbol.replace('/','');
- try{const ws=new WebSocket('wss://stream.sifting.io/ws/v1');siftSocket=ws;
-  ws.onopen=()=>{if(siftSocket!==ws)return;streamStatus('SIFTINGIO · AUTHENTICATING');ws.send(JSON.stringify({op:'auth',key}));};
-  ws.onmessage=(ev)=>{if(siftSocket!==ws)return;let d;try{d=JSON.parse(ev.data)}catch(e){return;}
-   if(d.f==='ack'&&d.op==='auth'){streamStatus('SIFTINGIO · SUBSCRIBING');ws.send(JSON.stringify({op:'subscribe',product:'fx',symbols:[pair]}));siftHeartbeat=setInterval(()=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({op:'ping'}));},60000);return;}
-   if(d.f==='ack'&&d.op==='subscribe'){streamStatus('SIFTINGIO · LIVE TICKS');return;}
-   if(d.f==='tick'&&d.class==='fx'&&d.s===pair){const bid=Number(d.b),ask=Number(d.a),last=Number(d.p);lastTickPrice=Number.isFinite(bid)&&Number.isFinite(ask)&&bid>0&&ask>0?(bid+ask)/2:last;if(Number.isFinite(lastTickPrice)){lastTickAt=Number(d.t)||Date.now();$('price').textContent=lastTickPrice.toFixed(pair.includes('JPY')?3:5);$('wsTickAt').textContent=new Date(lastTickAt).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour12:false});$('feed').textContent='SiftingIO · '+pair+' · LIVE WebSocket tick';}}
-   if(d.f==='error'){$('msg').textContent='SiftingIO stream: '+(d.message||d.code||'error');streamStatus('SIFTINGIO · '+(d.code||'ERROR'));}
-  };
-  ws.onerror=()=>{if(siftSocket===ws)streamStatus('SIFTINGIO · STREAM ERROR');};
-  ws.onclose=()=>{if(siftSocket!==ws)return;siftSocket=null;streamStatus('SIFTINGIO · RECONNECTING');if(siftWanted)siftReconnect=setTimeout(()=>connectSiftingStream($('siftKey').value.trim(),$('asset').value),8000);};
- }catch(e){streamStatus('SIFTINGIO · UNAVAILABLE');}
-}
-
 function stopPriceStream(){
  wsWanted=false;clearInterval(wsHeartbeat);clearTimeout(wsReconnect);wsHeartbeat=null;wsReconnect=null;
  if(priceSocket){try{if(priceSocket.readyState===WebSocket.OPEN&&wsSymbol)priceSocket.send(JSON.stringify({action:'unsubscribe',params:{symbols:wsSymbol}}));priceSocket.close();}catch(e){}}
