@@ -660,8 +660,9 @@ async function connect(){
     res=await fetch(url,{signal:controller.signal});data=await res.json();
    }else if(selectedProvider==='sifting'){
     const pair=symbol.replace('/',''),startDate=new Date(Date.now()-2*86400000).toISOString().slice(0,10);
-    const url=`https://api.sifting.io/v1/hist/forex/${encodeURIComponent(pair)}/bars?start=${startDate}&interval=1m&limit=2000&order=desc`;
-    res=await fetch(url,{signal:controller.signal,headers:{'X-API-Key':siftKey}});const raw=await res.json();
+    const url=`https://api.sifting.io/v1/hist/forex/${encodeURIComponent(pair)}/bars?start=${startDate}&interval=1m&limit=2000&order=desc&api_key=${encodeURIComponent(siftKey)}`;
+    // Query-key auth is supported by SiftingIO and avoids custom-header CORS preflight in mobile browsers.
+    res=await fetch(url,{signal:controller.signal});const raw=await res.json();
     if(!res.ok||!Array.isArray(raw.data))throw new Error(raw.message||raw.error||'SiftingIO Forex candles नहीं मिलीं।');
     data={...raw,values:raw.data.map(b=>({datetime:new Date(Number(b.t)).toISOString(),open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v}))};
    }else{
