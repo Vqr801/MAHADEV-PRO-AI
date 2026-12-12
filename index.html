@@ -158,7 +158,8 @@ body{min-width:0}
 <div class="field"><label for="key">Twelve Data API Key (वैकल्पिक)</label><input id="key" type="password" placeholder="Key खाली रखें = BiQuote Free" autocomplete="off"></div>
 <div class="field"><label for="scanInterval">AUTO SCAN INTERVAL</label><select id="scanInterval"><option value="15" selected>15 सेकंड</option><option value="30">30 सेकंड</option><option value="45">45 सेकंड</option></select></div>
 
-<div class="field actions"><button id="connect" onclick="connect()">CONNECT / ANALYZE</button><button class="secondary" onclick="toggleAuto()" id="auto">AUTO REFRESH: OFF</button></div>
+<div class="field actions"><button id="connect" onclick="connect()">CONNECT / ANALYZE</button><button class="secondary" onclick="toggleAuto()" id="auto">AUTO SCAN: OFF</button></div>
+<div class="field actions"><button class="secondary" onclick="removeTwelveKey()">REMOVE KEY / USE BIQUOTE FREE</button></div>
 <div id="msg" class="muted setup-msg">LIVE FOREX · Key खाली = BiQuote Free · Key डालें = Twelve Data।</div>
 <small class="setup-note">डेटा सोर्स: API Key खाली रखने पर BiQuote Free; Twelve Data Key सेव करने पर Twelve Data प्राथमिक। Key इसी browser में सेव होगी।</small>
 </section>
@@ -613,6 +614,13 @@ function connectPriceStream(key,symbol){
  }catch(e){streamStatus('UNAVAILABLE · REST FALLBACK');}
 }
 
+function removeTwelveKey(){
+ try{localStorage.removeItem('mdt_td_key');}catch(e){}
+ $('key').value='';stopPriceStream();streamStatus('BIQUOTE REST · READY');
+ $('feed').textContent='Live Forex · BiQuote Free';$('feedState').textContent='BIQUOTE FREE · READY';
+ $('msg').textContent='Twelve Data Key हटाई गई। अब Connect / Analyze दबाने पर BiQuote Free चलेगा।';
+ setWait('BIQUOTE FREE · READY','BiQuote Free डेटा सोर्स चुना गया है। Connect / Analyze दबाकर ताज़ा candles जाँचें।');
+}
 async function connect(){
  if(requestBusy){$('msg').textContent='पिछली API request अभी चल रही है—थोड़ा इंतजार करें।';return}
  const now=Date.now();if(lastRequestAt&&now-lastRequestAt<MIN_REQUEST_GAP_MS){const wait=MIN_REQUEST_GAP_MS-(now-lastRequestAt);$('msg').textContent='API request gap के कारण refresh queue में रखा गया है · '+Math.ceil(wait/1000)+' सेकंड बाद अपने-आप चलेगा।';if(!selectionRefreshTimer) scheduleSelectionRefresh();return}
@@ -622,7 +630,7 @@ async function connect(){
  let keySaved=true;if(key){try {localStorage.setItem('mdt_td_key',key);keySaved=localStorage.getItem('mdt_td_key')===key;} catch(e) {keySaved=false;}}
  $('msg').textContent=key?(keySaved?'Twelve Data से चुने गए timeframe की verified candles जाँची जा रही हैं…':'API key save नहीं हुई; अभी Twelve Data connection जाँचा जा रहा है।'):'BiQuote Free से live Forex candles ली जा रही हैं…';
  $('feed').textContent='Connecting to '+provider+'…';$('feedState').textContent='VERIFYING · '+provider.toUpperCase();$('marketStructure').textContent='CHECKING LIVE DATA';
- const symbol=$('asset').value,selection=$('interval').value;
+ const symbol=$('asset').value,selection=$('interval').value;let liveTick=null;
  try{
   const controller=new AbortController();const requestTimeout=setTimeout(()=>controller.abort(),REQUEST_TIMEOUT_MS);let res,data;
   try{
@@ -633,6 +641,7 @@ async function connect(){
     const bqSymbol=symbol.replace('/','');
     const url=`https://biquote.io/api/${encodeURIComponent(bqSymbol)}/ohlc?interval=1m&limit=500`;
     res=await fetch(url,{signal:controller.signal});const raw=await res.json();
+    try{liveTick=await fetch(`https://biquote.io/api/${encodeURIComponent(bqSymbol)}`).then(r=>r.ok?r.json():null);}catch(e){liveTick=null;}
     if(!res.ok||!Array.isArray(raw.bars))throw new Error(raw.message||raw.code||'BiQuote OHLC candles उपलब्ध नहीं हैं।');
     data={...raw,values:raw.bars.filter(b=>!b.isOpen).map(b=>({datetime:b.openTime,open:b.open,high:b.high,low:b.low,close:b.close,volume:b.tickVolume}))};
    }
@@ -686,7 +695,7 @@ async function connect(){
   renderPatternAudit(chosen.bars); renderConfluenceAudit(chosen,pa,mtf);
   $('quality').textContent=chosen.quality+' / 100';$('qualityLarge').textContent=chosen.quality+' / 100';$('signalPercent').textContent=chosen.quality+'%';$('callProbability').textContent=chosen.callScore+'%';$('putProbability').textContent=chosen.putScore+'%';
   $('qualityDetails').textContent=`Chosen ${minutes}m · CALL setup score ${chosen.callScore}/100 · PUT setup score ${chosen.putScore}/100 · ये calibrated win probabilities नहीं हैं। कम-से-कम 30–50 demo outcomes के बाद actual hit-rate अलग calculate करें।`;
-  $('pair').textContent=symbol;$('price').textContent=Number(last.close).toFixed(digits);$('stamp').textContent=fmtTime(last._ms)+' · CLOSED';$('structureDisplay').textContent=pa.structure;
+  $('pair').textContent=symbol;const bqMid=liveTick&&!liveTick.stale?Number(liveTick.mid??((Number(liveTick.bid)+Number(liveTick.ask))/2)):NaN;$('price').textContent=(Number.isFinite(bqMid)&&provider==='BiQuote Free'?bqMid:Number(last.close)).toFixed(digits);if(Number.isFinite(bqMid)&&provider==='BiQuote Free'&&liveTick.timestamp){$('wsTickAt').textContent=new Date(liveTick.timestamp).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour12:false});}$('stamp').textContent=fmtTime(last._ms)+' · CLOSED';$('structureDisplay').textContent=pa.structure;
   $('rsi').textContent=chosen.rv.toFixed(1);$('ema').textContent=chosen.e9.toFixed(digits)+' / '+chosen.e21.toFixed(digits);$('atrValue').textContent=chosen.atr.toFixed(digits);
   $('signalCandle').textContent=fmtTime(last._ms)+' → '+fmtTime(analysisEnd)+' · '+minutes+'m CLOSED';$('candleStart').textContent=fmtTime(last._ms);$('candleEnd').textContent=fmtTime(analysisEnd);$('entryTime').textContent=fmtClock(entry);$('expiryTime').textContent=fmtClock(expiry);$('nextUpdateLine').textContent=chosen.direction==='WAIT'?'अभी entry नहीं · fresh confirmation का इंतजार':'ताजा entry window: '+fmtClock(entry)+' → '+fmtClock(expiry)+' · signal के तुरंत बाद';
   $('supportLevel').textContent=pa.support?pa.support.price.toFixed(digits)+' · '+pa.support.touches+' touches':'Not found';
