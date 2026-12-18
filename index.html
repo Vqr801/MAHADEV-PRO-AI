@@ -171,6 +171,16 @@ body{min-width:0}
 <div class="market-tile"><span>LAST CLOSED CANDLE</span><b id="stamp">—</b><small>Selected timeframe</small></div>
 </section>
 
+<section class="card analysis-section market-state-section">
+<h2>📊 MARKET TREND & VOLATILITY</h2>
+<div class="analysis-grid">
+<div class="analysis-tile"><span>MARKET TREND</span><b id="marketTrendValue">WAITING FOR DATA</b></div>
+<div class="analysis-tile"><span>VOLATILITY CONDITION</span><b id="marketVolatilityValue">WAITING FOR DATA</b></div>
+<div class="analysis-tile"><span>TREND STRENGTH</span><b id="marketTrendStrength">—</b></div>
+</div>
+<small id="marketStateDetails">Verified closed candles आने पर trend और volatility का आकलन होगा।</small>
+</section>
+
 <section class="card signal-card is-waiting">
 <div class="section-kicker">🔱 MAHADEV PRO AI · LIVE ANALYSIS · V58</div><span class="badge" id="status">WAITING FOR LIVE DATA</span>
 <div class="big" id="signal">WAIT</div>
@@ -463,6 +473,19 @@ function evaluateHorizon(bars,minutes){
  const fakeBearBreak=c<priorLow&&lowerRatio>0.42&&bodyRatio<0.5;
  const breakoutQuality=fakeBullBreak?'Bullish breakout rejection':fakeBearBreak?'Bearish breakdown rejection':(c>priorHigh||c<priorLow)?'Breakout close confirmed':'No fresh breakout';
  const regime=chopRegime(efficiency,atr,avgRange,rangeRatio);
+ const trendText=String(pa.structure||'').toLowerCase();
+ const structureUp=trendText.includes('uptrend'),structureDown=trendText.includes('downtrend');
+ const trendUp=e9>e21&&ema(closes.slice(-12,-3),9)>ema(closes.slice(-21,-12),9);
+ const trendDown=e9<e21&&ema(closes.slice(-12,-3),9)<ema(closes.slice(-21,-12),9);
+ const trendStrength=adx===null?'Unavailable':adx>=25?'Strong':adx>=18?'Moderate':'Weak';
+ let marketTrend='NEUTRAL';
+ if((efficiency<0.16||adx!==null&&adx<14)&&!(structureUp&&trendUp)&&!(structureDown&&trendDown))marketTrend='SIDEWAYS';
+ else if(structureUp&&trendUp&&efficiency>=0.28&&adx!==null&&adx>=25)marketTrend='STRONG UPTREND';
+ else if(structureDown&&trendDown&&efficiency>=0.28&&adx!==null&&adx>=25)marketTrend='STRONG DOWNTREND';
+ else if((structureUp||trendUp)&&efficiency>=0.18)marketTrend='UPTREND';
+ else if((structureDown||trendDown)&&efficiency>=0.18)marketTrend='DOWNTREND';
+ const volatilityRatio=atr/Math.max(avgRange,1e-12);
+ const marketVolatility=(volatilityRatio>=1.35||rangeRatio>=2.4)?'VOLATILE':(volatilityRatio<=0.80&&rangeRatio<1.8)?'STABLE':'NORMAL';
  const session=marketSession(last._ms);
  const emaBull=e9>e21,emaBear=e9<e21;
  const emaSlopeBull=e21>ema(closes.slice(0,-5),21),emaSlopeBear=e21<ema(closes.slice(0,-5),21);
@@ -563,7 +586,7 @@ function evaluateHorizon(bars,minutes){
  else if(direction==='PUT'){target=c-atr*0.8;if(pa.support&&pa.support.price<c)target=Math.max(target,pa.support.price);}
  else if(callScore>putScore&&callScore>=60){targetSide='CALL';target=c+atr*0.6;if(pa.resistance&&pa.resistance.price>c)target=Math.min(target,pa.resistance.price);}
  else if(putScore>callScore&&putScore>=60){targetSide='PUT';target=c-atr*0.6;if(pa.support&&pa.support.price<c)target=Math.max(target,pa.support.price);}
- return {minutes,valid:true,atr,bars:usable,last,e9,e21,rv,pa,bull,bear,sideways,bodyRatio,upperRatio,lowerRatio,callScore,putScore,direction,quality,reason,atr,target,targetSide,nearResistance,nearSupport,efficiency,atrPct,rangeRatio,emaBull,emaBear,emaSlopeBull,emaSlopeBear,bullEngulf,bearEngulf,bullPin,bearPin,insideBar,buyerPressure,sellerPressure,pressureBias,bullMicro,bearMicro,bullFollow,bearFollow,bullTurn,bearTurn,strongBullBody,strongBearBody,bullishLevelReaction,bearishLevelReaction,whyWait,adx,hasVolume,volumeNow,volumeAvg,volumeConfirmed,momentumUp,momentumDown,breakoutQuality,fakeBullBreak,fakeBearBreak,regime,session};
+ return {minutes,valid:true,atr,bars:usable,last,e9,e21,rv,pa,bull,bear,sideways,bodyRatio,upperRatio,lowerRatio,callScore,putScore,direction,quality,reason,atr,target,targetSide,nearResistance,nearSupport,efficiency,atrPct,rangeRatio,emaBull,emaBear,emaSlopeBull,emaSlopeBear,bullEngulf,bearEngulf,bullPin,bearPin,insideBar,buyerPressure,sellerPressure,pressureBias,bullMicro,bearMicro,bullFollow,bearFollow,bullTurn,bearTurn,strongBullBody,strongBearBody,bullishLevelReaction,bearishLevelReaction,whyWait,adx,hasVolume,volumeNow,volumeAvg,volumeConfirmed,momentumUp,momentumDown,breakoutQuality,fakeBullBreak,fakeBearBreak,regime,session,marketTrend,marketVolatility,trendStrength,volatilityRatio};
 }
 function applyMultiTimeframeCheck(chosen,results){
  // Higher timeframes are context only for 1–5 minute binary entries; never veto a valid micro setup.
@@ -656,6 +679,7 @@ async function connect(){
    const reason=!selectedResult?'selected timeframe not evaluated':!selectedResult.valid?selectedResult.why:`latest complete candle is ${selectedResult.lagBars} candle(s) behind`;
    const providerLag=!!selectedResult&&selectedResult.valid&&selectedResult.lagBars>0;
    $('feedState').textContent=providerLag?'PROVIDER DATA DELAYED':'TIMEFRAME DATA MISSING';
+   $('marketTrendValue').textContent='WAIT · DATA NOT VERIFIED';$('marketVolatilityValue').textContent='UNAVAILABLE';$('marketTrendStrength').textContent='—';$('marketStateDetails').textContent='ताज़ा और पूरी बंद candles उपलब्ध नहीं हैं; बाजार की स्थिति नहीं बताई जा सकती।';
    $('feed').textContent=`${selection}m · ${selectedBars.length} complete candles · age ${age}s`;
    setWait(providerLag?'WAIT · LIVE FEED IS DELAYED':'WAIT · SELECTED TIMEFRAME DATA MISSING',providerLag?'Twelve Data की सबसे नई पूरी candle अभी पीछे है। पुरानी candle पर CALL/PUT नहीं दिया जाएगा; ताज़ा candle आने पर दोबारा जाँच होगी।':'चुने हुए timeframe का data अभी पर्याप्त या ताज़ा नहीं है। Verified candles आने तक कोई signal नहीं।');
    const latestClose=latest===null?'unknown':fmtTime(latest+Number(selection)*60000);
@@ -682,6 +706,12 @@ async function connect(){
   const entry=now2+1500,expiry=entry+step;
   const digits=symbol.includes('JPY')?3:5;
   $('duration').textContent=minutes+' minute(s) · FIXED';
+  $('marketTrendValue').textContent=chosen.marketTrend;
+  $('marketTrendValue').style.color=chosen.marketTrend.includes('UP')?'var(--green)':chosen.marketTrend.includes('DOWN')?'var(--red)':'var(--gold)';
+  $('marketVolatilityValue').textContent=chosen.marketVolatility;
+  $('marketVolatilityValue').style.color=chosen.marketVolatility==='VOLATILE'?'var(--red)':chosen.marketVolatility==='STABLE'?'var(--green)':'var(--gold)';
+  $('marketTrendStrength').textContent=chosen.trendStrength+(chosen.adx===null?'':' · ADX '+chosen.adx.toFixed(1));
+  $('marketStateDetails').textContent='Trend: EMA 9/21, price structure, efficiency और ADX के संयुक्त संकेत। Volatility: ATR(7) बनाम औसत true range; ratio '+chosen.volatilityRatio.toFixed(2)+'x. यह बाजार की स्थिति है, अगली candle की दिशा की गारंटी नहीं।';
   renderPatternAudit(chosen.bars); renderConfluenceAudit(chosen,pa,mtf);
   $('quality').textContent=chosen.quality+' / 100';$('qualityLarge').textContent=chosen.quality+' / 100';$('signalPercent').textContent=chosen.quality+'%';$('callProbability').textContent=chosen.callScore+'%';$('putProbability').textContent=chosen.putScore+'%';
   $('qualityDetails').textContent=`Chosen ${minutes}m · CALL setup score ${chosen.callScore}/100 · PUT setup score ${chosen.putScore}/100 · ये calibrated win probabilities नहीं हैं। कम-से-कम 30–50 demo outcomes के बाद actual hit-rate अलग calculate करें।`;
